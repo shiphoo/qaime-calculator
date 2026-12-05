@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Qaimə kalkulyatoru</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: exact, calm money tool. IDEA: a precision instrument / cash register readout.
+   PICTURE: the live result — big figure + one horizontal split bar of where every manat goes.
+   COLOUR and TYPE: aluminium ground, black ink, orange pointer; Geist 500/400.
+   LAYOUT: inputs left, sticky readout right; stacks on phones (readout first). */
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--card:light-dark(#f6f6f7,#1d1f22);--ink:light-dark(#111214,#eceef1);--mut:light-dark(#5b5f66,#9aa0a8);--line:light-dark(#cfd2d7,#2e3237);--acc:#ff4f00;--vat:light-dark(#8a8f98,#6b717a);--tax:light-dark(#2b2e33,#c9ccd1);--doc:light-dark(#b7bbc2,#454a52);--und:light-dark(#d9a37f,#7a4a2e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Geist,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-weight:500;margin:0;text-wrap:balance}
+input,button,select{font:inherit;color:inherit}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{padding:clamp(20px,3vw,40px) max(5vw,16px) 8px;max-width:1240px;margin:auto}
+.top h1{font-size:clamp(30px,4.5vw,44px);line-height:1.05}
+.top p{color:var(--mut);margin:8px 0 0;max-width:62ch}
+.modes{display:flex;gap:6px;margin-top:18px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px;width:max-content;max-width:100%;flex-wrap:wrap}
+.modes button{border:0;background:none;padding:10px 16px;border-radius:9px;cursor:pointer;min-height:44px}
+.modes button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+</style>
+<header class="top">
+  <h1>Qaimə kalkulyatoru</h1>
+  <p>Xərcləri və istədiyin xalis qazancı yaz, ƏDV daxil yekun qaiməni al. Ya da əksinə: qaimə məbləğini yaz, vergiləri və qazancı gör.</p>
+  <div class="modes" role="group" aria-label="Rejim">
+    <button id="m1" aria-pressed="true">Qazancdan → Qaimə</button>
+    <button id="m2" aria-pressed="false">Qaimədən → Qazanc</button>
+  </div>
+</header>
+
+<style>
+.wrap{max-width:1240px;margin:auto;padding:16px max(5vw,16px) 48px;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:24px;align-items:start}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+.card+.card{margin-top:16px}
+.card h2{font-size:19px;margin-bottom:4px}
+.hint{color:var(--mut);font-size:14px;margin:0 0 12px}
+label.f{display:block;font-size:14px;color:var(--mut);margin-bottom:4px}
+.inp{width:100%;min-height:44px;font-size:16px;padding:8px 12px;border:1px solid var(--line);border-radius:9px;background:var(--bg)}
+.inp.n{text-align:right;font-variant-numeric:tabular-nums}
+.big .inp{font-size:24px;font-weight:500;min-height:54px}
+.row{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) 44px;gap:8px;margin-bottom:8px}
+.del{border:1px solid var(--line);background:none;border-radius:9px;cursor:pointer;min-height:44px;color:var(--mut);font-size:20px}
+.add{border:1px dashed var(--line);background:none;border-radius:9px;padding:10px 14px;cursor:pointer;min-height:44px;width:100%;color:var(--mut)}
+.sum{display:flex;justify-content:space-between;margin-top:10px;padding-top:10px;border-top:1px solid var(--line);font-weight:500}
+.rates{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.chk{display:flex;gap:10px;align-items:center;margin-top:14px;min-height:44px;cursor:pointer}
+.chk input{width:22px;height:22px;accent-color:var(--acc)}
+.empty{color:var(--mut);font-size:14px;margin:0 0 10px}
+</style>
+<main class="wrap">
+<section>
+  <div class="card big">
+    <label class="f" for="target" id="tlab">İstədiyin xalis qazanc (Q), ₼</label>
+    <input class="inp n" id="target" inputmode="decimal" value="2000">
+  </div>
+
+  <div class="card">
+    <h2>Sənədli xərclər</h2>
+    <p class="hint">Rəsmi qaimə/müqavilə ilə təsdiqlənən xərclər. Mənfəətdən çıxılır. Məbləği <b>ƏDV-siz</b> yaz — ödədiyin ƏDV əvəzləşdirilir.</p>
+    <div id="docList"></div>
+    <button class="add" data-add="doc">+ Xərc əlavə et</button>
+    <div class="sum"><span>Cəmi</span><span class="num" id="docSum">0</span></div>
+  </div>
+
+  <div class="card">
+    <h2>Sənədsiz xərclər</h2>
+    <p class="hint">Rəsmi göstərilməyən xərclər. Mənfəətdən çıxılmır, amma cibindən çıxır. Real ödədiyin tam məbləği yaz.</p>
+    <div id="undList"></div>
+    <button class="add" data-add="und">+ Xərc əlavə et</button>
+    <div class="sum"><span>Cəmi</span><span class="num" id="undSum">0</span></div>
+  </div>
+
+  <div class="card">
+    <h2>Dərəcələr</h2>
+    <div class="rates">
+      <div><label class="f" for="rv">ƏDV, %</label><input class="inp n" id="rv" inputmode="decimal" value="18"></div>
+      <div><label class="f" for="rm">Mənfəət vergisi, %</label><input class="inp n" id="rm" inputmode="decimal" value="20"></div>
+      <div><label class="f" for="rd">Dividend, %</label><input class="inp n" id="rd" inputmode="decimal" value="5"></div>
+    </div>
+    <label class="chk"><input type="checkbox" id="divOn"> Pulu şirkətdən özümə çıxarıram (dividend vergisi tutulsun)</label>
+    <p class="hint" style="margin:6px 0 0">ƏDV ödəyicisi deyilsənsə, ƏDV-ni 0 yaz.</p>
+  </div>
+</section>
+
+<style>
+.out{position:sticky;top:16px}
+.res{background:var(--ink);color:var(--bg);border-radius:14px;padding:20px}
+.res .lab{font-size:14px;opacity:.75}
+.res .val{font-size:clamp(36px,6vw,52px);font-weight:500;line-height:1.05;margin:6px 0 4px}
+.res .val small{font-size:.5em;opacity:.7}
+.res .sub{font-size:14px;opacity:.75}
+.bar{display:flex;height:22px;border-radius:6px;overflow:hidden;margin:18px 0 10px;background:var(--line)}
+.bar i{display:block;height:100%;transition:width .35s ease}
+.lg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mut)}
+.lg span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;background:var(--c)}
+table{width:100%;border-collapse:collapse;margin-top:12px}
+td{padding:9px 0;border-bottom:1px solid var(--line)}
+td:last-child{text-align:right}
+tr.k td{font-weight:700}
+tr.q td{font-weight:700;color:var(--acc);font-size:18px;border-bottom:0}
+.warn{background:light-dark(#fff1e8,#2a1a10);border:1px solid var(--acc);border-radius:9px;padding:10px 12px;font-size:14px;margin-top:12px}
+.fx{font-size:14px;color:var(--mut)}
+.fx code{display:block;color:var(--ink);background:var(--bg);padding:8px 10px;border-radius:8px;margin:6px 0;overflow-wrap:anywhere}
+.copy{margin-top:14px;width:100%;min-height:44px;border:0;border-radius:9px;background:var(--acc);color:#fff;font-weight:500;cursor:pointer}
+@media(max-width:860px){.wrap{grid-template-columns:minmax(0,1fr)}.out{position:static;order:-1}}
+@media(max-width:600px){.rates{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.row{grid-template-columns:minmax(0,1fr) minmax(0,.9fr) 44px}}
+</style>
+<aside class="out">
+  <div class="res" aria-live="polite">
+    <div class="lab" id="rLab">Yekun qaimə (ƏDV daxil)</div>
+    <div class="val num" id="rVal">0</div>
+    <div class="sub" id="rSub"></div>
+  </div>
+  <div class="card" style="margin-top:16px">
+    <h2>Pul hara gedir</h2>
+    <div class="bar" id="bar"></div>
+    <div class="lg" id="lg"></div>
+    <table><tbody id="tb"></tbody></table>
+    <div id="warn"></div>
+    <button class="copy" id="copy">Nəticəni kopyala</button>
+  </div>
+  <div class="card fx">
+    <h2 style="color:var(--ink)">Düsturlar</h2>
+    <div id="fx"></div>
+  </div>
+</aside>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const KEY='qaime-calc-v1';
+let st={mode:1,target:'2000',rv:'18',rm:'20',rd:'5',divOn:false,
+  doc:[{n:'Material',v:'800'},{n:'Nəqliyyat',v:'200'}],
+  und:[{n:'Usta',v:'0'}]};
+try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.doc)st=Object.assign(st,s)}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
+const num=s=>{const x=parseFloat(String(s).replace(/\s/g,'').replace(',','.'));return isFinite(x)?x:0};
+const fmt=x=>{const s=Math.abs(x).toFixed(2).split('.');return (x<-0.004?'−':'')+s[0].replace(/\B(?=(\d{3})+(?!\d))/g,' ')+'.'+s[1]+' ₼'};
+const pc=x=>+(x*100).toFixed(2);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function list(kind){
+  const box=$(kind+'List'),arr=st[kind];
+  box.innerHTML=arr.length?arr.map((r,i)=>`<div class="row">
+    <input class="inp" aria-label="Ad" data-k="${kind}" data-i="${i}" data-f="n" value="${esc(r.n)}" placeholder="Ad">
+    <input class="inp n" aria-label="Məbləğ" inputmode="decimal" data-k="${kind}" data-i="${i}" data-f="v" value="${esc(r.v)}" placeholder="0">
+    <button class="del" aria-label="Sil" data-del="${kind}" data-i="${i}">×</button></div>`).join('')
+    :'<p class="empty">Xərc yoxdur.</p>';
+}
+function calc(){
+  const E=num(st.rv)/100,M=num(st.rm)/100,d=st.divOn?num(st.rd)/100:0;
+  const Xs=st.doc.reduce((a,r)=>a+num(r.v),0),Xn=st.und.reduce((a,r)=>a+num(r.v),0);
+  let YQ,base,P,MV,D,Q,VAT;
+  if(st.mode===1){
+    Q=num(st.target);const K=(1-M)*(1-d);
+    P=K>0?(Q+Xn)/K:0;base=Xs+P;YQ=base*(1+E);
+  }else{
+    YQ=num(st.target);base=YQ/(1+E);P=base-Xs;
+  }
+  VAT=YQ-base;MV=Math.max(P,0)*M;D=Math.max(P-MV,0)*d;Q=P-MV-D-Xn;
+  return {E,M,d,Xs,Xn,YQ,base,P,MV,VAT,D,Q};
+}
+function render(){
+  $('m1').setAttribute('aria-pressed',st.mode===1);$('m2').setAttribute('aria-pressed',st.mode===2);
+  $('tlab').textContent=st.mode===1?'İstədiyin xalis qazanc (Q), ₼':'Yekun qaimə məbləği, ƏDV daxil (YQ), ₼';
+  const r=calc();
+  $('docSum').textContent=fmt(r.Xs);$('undSum').textContent=fmt(r.Xn);
+  if(st.mode===1){$('rLab').textContent='Yekun qaimə (ƏDV daxil)';$('rVal').textContent=fmt(r.YQ);
+    $('rSub').textContent='ƏDV-siz: '+fmt(r.base)+' · Xalis qazancın: '+fmt(r.Q);}
+  else{$('rLab').textContent='Xalis qazanc (cibində qalan)';$('rVal').textContent=fmt(r.Q);
+    $('rSub').textContent='Qaimə: '+fmt(r.YQ)+' · ƏDV-siz: '+fmt(r.base);}
+  const parts=[['ƏDV','--vat',r.VAT],['Mənfəət vergisi','--tax',r.MV],['Dividend vergisi','--tax',r.D],['Sənədli xərc','--doc',r.Xs],['Sənədsiz xərc','--und',r.Xn],['Xalis qazanc','--acc',Math.max(r.Q,0)]].filter(p=>p[2]>0.004);
+  const tot=parts.reduce((a,p)=>a+p[2],0)||1;
+  $('bar').innerHTML=parts.map(p=>`<i style="width:${p[2]/tot*100}%;background:var(${p[1]})${p[0]==='Dividend vergisi'?';opacity:.6':''}"></i>`).join('');
+  $('lg').innerHTML=parts.map(p=>`<span style="--c:var(${p[1]})">${p[0]} ${Math.round(p[2]/tot*100)}%</span>`).join('');
+  const rows=[['Yekun qaimə (YQ)',r.YQ,'k'],['− ƏDV ('+fmt(r.YQ)+' × '+pc(r.E)+'/'+(100+pc(r.E))+')',-r.VAT],['= ƏDV-siz gəlir',r.base,'k'],['− Sənədli xərclər',-r.Xs],['= Vergi tutulan mənfəət',r.P,'k'],['− Mənfəət vergisi ('+pc(r.M)+'%)',-r.MV]];
+  if(st.divOn)rows.push(['− Dividend vergisi ('+pc(r.d)+'%)',-r.D]);
+  rows.push(['− Sənədsiz xərclər',-r.Xn],['= Xalis qazanc (Q)',r.Q,'q']);
+  $('tb').innerHTML=rows.map(x=>`<tr class="${x[2]||''}"><td>${x[0]}</td><td class="num">${fmt(x[1])}</td></tr>`).join('');
+  let w='';
+  if(r.P<0)w='Xərclər ƏDV-siz gəlirdən çoxdur — zərər var, mənfəət vergisi 0.';
+  else if(r.Q<0)w='Bu qaimə ilə zərərə düşürsən: sənədsiz xərclər və vergilər gəliri aşır.';
+  if(r.Xn>0)w+=(w?' ':'')+'Sənədsiz xərcin hər 1 ₼-ı sənə vergi ilə birlikdə təxminən '+(1/((1-r.M)*(1-r.d))).toFixed(2)+' ₼-a başa gəlir. Sənədli olsaydı, '+fmt(r.Xn*(1/((1-r.M)*(1-r.d))-1))+' qənaət edərdin.';
+  $('warn').innerHTML=w?`<div class="warn">${esc(w)}</div>`:'';
+  const dd=st.divOn?' × (1 − d)':'';
+  $('fx').innerHTML=`<p style="margin:0">Xs = sənədli, Xn = sənədsiz xərc; Ə = ${r.E}, M = ${r.M}${st.divOn?', d = '+r.d:''}</p>
+   <code>YQ = (Xs + (Q + Xn) / ((1 − M)${dd})) × (1 + Ə)</code>
+   <code>ƏDV = YQ × Ə / (1 + Ə)</code>
+   <code>MV = (YQ / (1 + Ə) − Xs) × M</code>
+   <code>Q = (YQ / (1 + Ə) − Xs) × (1 − M)${dd} − Xn</code>
+   <p style="margin:6px 0 0">Yoxlama: YQ = ƏDV + MV${st.divOn?' + D':''} + Xs + Xn + Q</p>`;
+  save();
+}
+function sync(){list('doc');list('und');$('target').value=st.target;$('rv').value=st.rv;$('rm').value=st.rm;$('rd').value=st.rd;$('divOn').checked=st.divOn;render()}
+
+document.addEventListener('input',e=>{
+  const t=e.target;
+  if(t.dataset.k){st[t.dataset.k][+t.dataset.i][t.dataset.f]=t.value;render();return}
+  if(['target','rv','rm','rd'].includes(t.id)){st[t.id]=t.value;render()}
+});
+$('divOn').addEventListener('change',e=>{st.divOn=e.target.checked;render()});
+document.addEventListener('click',e=>{
+  const a=e.target.closest('[data-add]'),d=e.target.closest('[data-del]');
+  if(a){st[a.dataset.add].push({n:'',v:''});list(a.dataset.add);render();const ins=$(a.dataset.add+'List').querySelectorAll('input');ins[ins.length-2]?.focus()}
+  if(d){st[d.dataset.del].splice(+d.dataset.i,1);list(d.dataset.del);render()}
+});
+function setMode(m){
+  if(st.mode===m)return;const r=calc();st.mode=m;
+  st.target=(m===1?Math.max(r.Q,0):r.YQ).toFixed(2);sync();
+}
+$('m1').addEventListener('click',()=>setMode(1));$('m2').addEventListener('click',()=>setMode(2));
+$('copy').addEventListener('click',async()=>{
+  const r=calc();
+  const txt=`Yekun qaimə: ${fmt(r.YQ)}\nƏDV: ${fmt(r.VAT)}\nƏDV-siz gəlir: ${fmt(r.base)}\nSənədli xərc: ${fmt(r.Xs)}\nMənfəət vergisi: ${fmt(r.MV)}${st.divOn?'\nDividend vergisi: '+fmt(r.D):''}\nSənədsiz xərc: ${fmt(r.Xn)}\nXalis qazanc: ${fmt(r.Q)}`;
+  try{await navigator.clipboard.writeText(txt);$('copy').textContent='Kopyalandı ✓'}catch(err){$('copy').textContent='Kopyalamaq olmadı'}
+  setTimeout(()=>$('copy').textContent='Nəticəni kopyala',1800);
+});
+sync();
+}
+</script>
+</body>
+</html>
